@@ -16,6 +16,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
+#include <pthread.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -26,10 +27,15 @@
 #include "soh/ObjectExtension/ActorMaximumHealth.h"
 
 #include "message_data_static.h"
+
+#include "shock_sender.h"
+				
 extern MessageTableEntry* sNesMessageEntryTablePtr;
 extern MessageTableEntry* sGerMessageEntryTablePtr;
 extern MessageTableEntry* sFraMessageEntryTablePtr;
 extern MessageTableEntry* sJpnMessageEntryTablePtr;
+
+typedef int (*RunWebsocketClient)(int, char**);
 
 #define DO_ACTION_TEX_WIDTH() 48
 #define DO_ACTION_TEX_HEIGHT() 16
@@ -2918,6 +2924,11 @@ s32 Health_ChangeBy(PlayState* play, s16 healthChange) {
             healthLevel = 1;
         }
     }
+		
+		if (healthChange < 0) {
+			int quarters = gSaveContext.health <= 0 ? 100 : (-healthChange / 4);
+			sendShock(quarters);
+		}
 
     // "Life=%d ＊＊＊  %d ＊＊＊＊＊＊"
     osSyncPrintf("  ライフ=%d  ＊＊＊  %d  ＊＊＊＊＊＊\n", gSaveContext.health, healthLevel);

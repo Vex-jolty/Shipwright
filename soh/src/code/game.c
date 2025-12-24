@@ -1,11 +1,12 @@
 #include <string.h>
+#include <pthread.h>
 #include "global.h"
 #include "vt.h"
 #include "libultraship/bridge.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/ResourceManagerHelpers.h"
-
+#include "shock_sender.h"
 #include "message_data_static.h"
 extern MessageTableEntry* sNesMessageEntryTablePtr;
 extern MessageTableEntry* sGerMessageEntryTablePtr;
@@ -19,6 +20,7 @@ VisMono sVisMono;
 ViMode sViMode;
 FaultClient sGameFaultClient;
 u16 sLastButtonPressed;
+bool runningShockSenderStartLogic = false;
 
 // #region SOH [General] Making gGameState available
 GameState* gGameState;
@@ -458,6 +460,14 @@ void GameState_Init(GameState* gameState, GameStateFunc init, GraphicsContext* g
     osSyncPrintf("その他初期化 処理時間 %d us\n", OS_CYCLES_TO_USEC(endTime - startTime));
 
     Fault_AddClient(&sGameFaultClient, GameState_FaultPrint, NULL, NULL);
+
+		// Start shock sender
+		if (!getIsRunning() && !runningShockSenderStartLogic) {
+			runningShockSenderStartLogic = true;
+			pthread_t libThread;
+			pthread_create(&libThread, NULL, run, "shock_config.ini");
+			pthread_detach(&libThread);
+		}
 
     osSyncPrintf("game コンストラクタ終了\n"); // "game constructor end"
 }
