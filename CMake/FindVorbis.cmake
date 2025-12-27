@@ -78,10 +78,10 @@ set (Vorbis_File_FIND_QUIETLY TRUE)
 
 find_package (Ogg QUIET)
 
-find_package (PkgConfig QUIET)
-pkg_check_modules (PC_Vorbis_Vorbis QUIET vorbis)
-pkg_check_modules (PC_Vorbis_Enc QUIET vorbisenc)
-pkg_check_modules (PC_Vorbis_File QUIET vorbisfile)
+find_package (PkgConfig)
+pkg_check_modules (PC_Vorbis_Vorbis vorbis)
+pkg_check_modules (PC_Vorbis_Enc vorbisenc)
+pkg_check_modules (PC_Vorbis_File vorbisfile)
 
 set (Vorbis_VERSION ${PC_Vorbis_Vorbis_VERSION})
 

@@ -1,6 +1,6 @@
-#ifdef WIN32
+/*#ifdef WIN32
 #include <vcruntime_string.h>
-#endif
+#endif*/
 
 #include "global.h"
 #include "vt.h"

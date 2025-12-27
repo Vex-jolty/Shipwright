@@ -223,6 +223,7 @@ set(ALL_FILES
 ################################################################################
 # Target
 ################################################################################
+set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 add_executable(${PROJECT_NAME} ${ALL_FILES})
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -325,6 +326,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE assets
     ${SDL2-NET-INCLUDE}
 	${CMAKE_CURRENT_SOURCE_DIR}/assets/
 	${dr_libs_SOURCE_DIR}
+	${CMAKE_CURRENT_SOURCE_DIR}/../shock_sender
 	.
 )
 
@@ -334,7 +336,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
 			"$<$<CONFIG:Debug>:"
 				"_DEBUG;"
 				"_CRT_SECURE_NO_WARNINGS;"
-				"ENABLE_DX11;"
+				#"ENABLE_DX11;"
+				"ENABLE_OPENGL;"
 			">"
 			"$<$<CONFIG:Release>:"
 				"NDEBUG;"
@@ -625,50 +628,78 @@ add_dependencies(${PROJECT_NAME}
 endif()
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    find_package(glfw3 REQUIRED)
-	find_package(Ogg CONFIG REQUIRED)
+	find_package(glfw3 REQUIRED)
+	find_package(Ogg REQUIRED)
 	link_libraries(Ogg::ogg)
-
-	find_package(Vorbis CONFIG REQUIRED)
+	find_package(Vorbis REQUIRED)
 	link_libraries(Vorbis::vorbisfile)
-	find_package(Opus CONFIG REQUIRED)
+	find_package(Opus REQUIRED)
 	link_libraries(Opus::opus)
-	find_package(OpusFile CONFIG REQUIRED)
-	link_libraries(OpusFile::opusfile CONFIG REQUIRED)
-	if("${CMAKE_VS_PLATFORM_NAME}" STREQUAL "x64")
+	find_package(OpusFile REQUIRED MODULE)
+	link_libraries(OpusFile::opusfile REQUIRED)
+	if (MINGW)
 		set(ADDITIONAL_LIBRARY_DEPENDENCIES
-			"libultraship;"
-			"ZAPDLib;"
-			"glu32;"
-			"SDL2::SDL2;"
-			"SDL2::SDL2main;"
+			"sapi"
+			"ksuser"
+			"ksguid"
+			"d3dcompiler_47"
+			"shlwapi"
+			"dwmapi"
+			"tinyxml2"
+			"zip"
+			"libultraship"
+			"ZAPDLib"
+			"glu32"
+			"SDL2::SDL2"
+			"SDL2::SDL2main"
             "$<$<BOOL:${BUILD_REMOTE_CONTROL}>:SDL2_net::SDL2_net-static>"
-			"glfw;"
-			"winmm;"
-			"imm32;"
-			"version;"
+			"glfw"
+			"winmm"
+			"imm32"
+			"version"
 			"setupapi"
 			"Ogg::ogg"
 			"Opus::opus"
 			"Vorbis::vorbis"
 			"Vorbis::vorbisenc"
 			"Vorbis::vorbisfile"
-			"OpusFile::opusfile"
+			"opusfile"
+			shock_sender
 		)
-	elseif("${CMAKE_VS_PLATFORM_NAME}" STREQUAL "Win32")
+	elseif("${CMAKE_VS_PLATFORM_NAME}" STREQUAL "x64")
 		set(ADDITIONAL_LIBRARY_DEPENDENCIES
-			"libultraship;"
-			"ZAPDLib;"
-			"glu32;"
-			"SDL2::SDL2;"
-			"SDL2::SDL2main;"
-			"glfw;"
-			"winmm;"
-			"imm32;"
-			"version;"
+			"libultraship"
+			"ZAPDLib"
+			"glu32"
+			"SDL2::SDL2"
+			"SDL2::SDL2main"
+						"$<$<BOOL:${BUILD_REMOTE_CONTROL}>:SDL2_net::SDL2_net-static>"
+			"glfw"
+			"winmm"
+			"imm32"
+			"version"
 			"setupapi"
+			"Ogg::ogg"
+			"Opus::opus"
+			"Vorbis::vorbis"
+			"Vorbis::vorbisenc"
+			"Vorbis::vorbisfile"
+			"opusfile"
 		)
-	endif()
+elseif("${CMAKE_VS_PLATFORM_NAME}" STREQUAL "Win32")
+	set(ADDITIONAL_LIBRARY_DEPENDENCIES
+		"libultraship;"
+		"ZAPDLib;"
+		"glu32;"
+		"SDL2::SDL2;"
+		"SDL2::SDL2main;"
+		"glfw;"
+		"winmm;"
+		"imm32;"
+		"version;"
+		"setupapi"
+	)
+endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
     find_package(SDL2)
     set(THREADS_PREFER_PTHREAD_FLAG ON)
@@ -698,17 +729,18 @@ else()
 	find_package(Ogg REQUIRED)
 	find_package(Vorbis REQUIRED)
 	find_package(Opus REQUIRED)
-	find_package(OpusFile REQUIRED)
+	find_package(OpusFile REQUIRED MODULE)
  	set(ADDITIONAL_LIBRARY_DEPENDENCIES
         "libultraship;"
 		"ZAPDLib;"
 		SDL2::SDL2
+		shock_sender
 		"Ogg::ogg"
 		"Vorbis::vorbis"
 		"Vorbis::vorbisenc"
 		"Vorbis::vorbisfile"
 		"Opus::opus"
-		"Opusfile::Opusfile"
+		"Opusfile::opusfile"
         "$<$<BOOL:${BUILD_REMOTE_CONTROL}>:SDL2_net::SDL2_net>"
 		${CMAKE_DL_LIBS}
 		Threads::Threads
@@ -720,7 +752,7 @@ INSTALL(TARGETS soh DESTINATION . COMPONENT ship)
 endif()
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
-INSTALL(FILES $<TARGET_PDB_FILE:soh> DESTINATION ./debug COMPONENT ship)
+#INSTALL(FILES $<TARGET_PDB_FILE:soh> DESTINATION ./debug COMPONENT ship)
 INSTALL(FILES ${CMAKE_BINARY_DIR}/soh/soh.o2r DESTINATION . COMPONENT ship)
 endif()
 
@@ -736,13 +768,15 @@ elseif(NOT "${CMAKE_SYSTEM_NAME}" MATCHES "NintendoSwitch|CafeOS")
 INSTALL(FILES ${CMAKE_BINARY_DIR}/gamecontrollerdb.txt DESTINATION . COMPONENT ship)
 endif()
 
+set_property(TARGET soh PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
+
 if(CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch|CafeOS")
     if (NOT TARGET pathconf)
         add_library(pathconf OBJECT platform/pathconf.c)
     endif()
     target_link_libraries(${PROJECT_NAME} PRIVATE "${ADDITIONAL_LIBRARY_DEPENDENCIES}" $<TARGET_OBJECTS:pathconf> )
 else()
-    target_link_libraries(${PROJECT_NAME} PRIVATE "${ADDITIONAL_LIBRARY_DEPENDENCIES}")
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${ADDITIONAL_LIBRARY_DEPENDENCIES})
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch")

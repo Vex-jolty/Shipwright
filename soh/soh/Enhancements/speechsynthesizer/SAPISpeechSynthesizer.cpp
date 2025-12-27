@@ -6,6 +6,9 @@
 //
 
 #include "SAPISpeechSynthesizer.h"
+#ifdef WIN32
+#include <windows.h>
+#endif
 #include <sapi.h>
 #include <thread>
 #include <string>

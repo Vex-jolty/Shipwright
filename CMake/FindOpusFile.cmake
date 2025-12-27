@@ -7,7 +7,7 @@
 #   OPUSFILE_LIBRARIES   - Full list of libraries to link (opusfile, opus, ogg)
 
 # Use pkg-config to find opusfile if available
-find_package(PkgConf)
+find_package(PkgConfig)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(PC_OPUSFILE QUIET opusfile)
 endif()
@@ -16,7 +16,7 @@ endif()
 find_path(OPUSFILE_INCLUDE_DIR
     NAMES opusfile.h
     HINTS ${PC_OPUSFILE_INCLUDE_DIRS}
-    PATHS /usr/include/opus /usr/local/include/opus /opt/local/include/opus /opt/homebrew/include/opus
+    PATHS /usr/include/opus /usr/local/include/opus /opt/local/include/opus /opt/homebrew/include/opus /usr/x86_64-w64-mingw32/include/opus
     DOC "Directory where opusfile.h is located"
 )
 
@@ -47,10 +47,10 @@ find_package_handle_standard_args(OpusFile
 )
 
 # Define an imported target if everything is found
-if (OPUSFILE_FOUND)
-    add_library(Opusfile::Opusfile INTERFACE IMPORTED)
+if (OpusFile_FOUND AND NOT TARGET OpusFile::opusfile)
+    add_library(Opusfile::opusfile INTERFACE IMPORTED)
 
-    set_target_properties(Opusfile::Opusfile PROPERTIES
+    set_target_properties(Opusfile::opusfile PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${OPUSFILE_INCLUDE_DIR}"
         INTERFACE_LINK_LIBRARIES "${OPUSFILE_LIBRARY};${OPUS_LIBRARY};${OGG_LIBRARY}"
     )

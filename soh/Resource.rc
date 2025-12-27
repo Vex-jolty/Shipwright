@@ -1,6 +1,6 @@
 // Microsoft Visual C++ generated resource script.
 //
-#include <ship/resource/Resource.h>
+#include "ship/resource/ResourceIds.h"
 #include "properties.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
