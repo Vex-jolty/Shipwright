@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <pthread.h>
+#include <limits.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -2926,7 +2927,7 @@ s32 Health_ChangeBy(PlayState* play, s16 healthChange) {
     }
 		
 		if (healthChange < 0) {
-			int quarters = gSaveContext.health <= 0 ? 100 : (-healthChange / 4);
+			int quarters = gSaveContext.health <= 0 ? INT32_MAX : (-healthChange / 4);
 			sendShock(quarters);
 		}
 

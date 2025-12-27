@@ -20,7 +20,7 @@
 #include "shock_sender.h"
 #if defined __linux__
 #include <gtk/gtk.h>
-#elif WIN32
+#elif defined WIN32
 #include <windows.h>
 #endif
 
@@ -31,20 +31,19 @@ namespace net = boost::asio;
 using tcp = boost::asio::ip::tcp;
 net::io_context ioc;
 
-// These objects perform our I/O
 websocket::stream<tcp::socket> ws{ ioc };
 
 std::string debugLogFile = "debug.log";
 std::string errorLogFile = "error.log";
 
-std::string wsHost = "localhost";
-//std::string wsHost = "broker.pishock.com";
+//std::string wsHost = "localhost";
+std::string wsHost = "broker.pishock.com";
 std::string psHost = "ps.pishock.com";
 std::string authHost = "auth.pishock.com";
 std::string username;
 std::string apiKey;
-int userId;
-int clientId;
+int userId = 0;
+int clientId = 0;
 std::vector<int> shockerIds;
 bool isRunning = false;
 
@@ -189,14 +188,40 @@ void logDebug(std::string message) {
 }
 
 // Warn user about max values above 100
-#if WIN32
-void warnAboutMaxShock(int maxShockValue) {
+const std::string getWarningMessage(int maxShockValue) {
 	std::stringstream ss;
-	ss << "Your max shock value is set at " << maxShockValue << "\n" << "This is EXTREMELY DANGEROUS!!\n" << "If you didn't intend for this, change this value immediately\n" << "If this is intentional, make sure someone is closeby to help if something goes wrong, and that you have a first aid kit closeby\n" << "Do you accept the health risks that come with this value, and wish to continue?";
-	auto response = MessageBoxA(NULL, ss.str().c_str(), "DANGER", MB_ICONWARNING | MB_YESNO);
-	userAuthorizedDangerousValue = response == IDYES;
+	ss << "Your max shock value is set at " << maxShockValue << "\n" << "This is EXTREMELY DANGEROUS!!\n" << "If this is intentional, make sure to have someone closeby to help you if something goes wrong, along with a first aid kid\n" << "Do you accept the health risks that come with this value, and wish to proceed anyway? If you do not, the game will use a max value of 100 instead";
+	return ss.str();
+}
+
+const std::string getCredentialsWarningMessage(const std::string& missingKey) {
+	return missingKey + " missing from shock_setup.ini file. The mod will not function.";
+}
+
+#if WIN32
+int showErrorMessage(const std::string& msg, const std::string& type) {
+	return MessageBoxA(NULL, msg.c_str(), type == "warn" ? "DANGER" : "ERROR", type == "warn" ? MB_ICONWARNING | MB_YESNO : MB_ICONERROR);
+}
+
+void warnAboutMaxShock(int maxShockValue) {
+	auto response = showErrorMessage(getWarningMessage(maxShockValue).c_str(), "warn");
+	userAuthorizedDangerousValue = (response == IDYES);
 	userWarnedAboutMaxShock = true;
 }
+
+
+void warnAboutEmptyValues() {
+	if (!username.empty() && !apiKey.empty()) return;
+	std::string msg;
+	if (username.empty()) {
+		msg = getCredentialsWarningMessage("Username");
+	} else if (apiKey.empty()) {
+		msg = getCredentialsWarningMessage("API Key");
+	}
+	if (msg.empty()) return;
+	showErrorMessage(msg, "err");
+}
+
 #elif __linux__
 bool commandExists(const char* cmd) {
 	std::string s = "command -v ";
@@ -205,15 +230,16 @@ bool commandExists(const char* cmd) {
 	return std::system(s.c_str()) == 0;
 }
 
-void showWarningDialog(const std::string& msg) {
+const std::string getDialogCommand(const std::string& msg, const std::string& type) {
 	std::string cmd;
-
 	if (commandExists("zenity")) {
-		cmd = "zenity --warning --ok-label=\"Yes\" --extra-button=\"No\" --text=\"";
+		cmd = "zenity ";
+		cmd += type == "warn" ? "--warning --ok-label=\"Yes\" --extra-button=\"No\"" : "--error";
+		cmd += " --text=\"";
 		cmd += msg;
 		cmd += "\"";
 	} else if (commandExists("kdialog")) {
-		cmd = "kdialog --warningyesno \"";
+		cmd = "kdialog " + type == "warn" ? "--warningyesno \"" : "--error\"";
 		cmd += msg;
 		cmd += "\"";
 	} else if (commandExists("xmessage")) {
@@ -221,19 +247,36 @@ void showWarningDialog(const std::string& msg) {
 		cmd += msg;
 		cmd += "\"";
 	} else {
-		fprintf(stderr, "WARNING: %s\n", msg.c_str());
-		return;
+		type == "warn" ? fprintf(stderr, "WARNING: %s\n", msg.c_str()) : fprintf(stderr, "ERROR: %s\n", msg.c_str());
+		return "";
 	}
+	return cmd;
+}
+
+void showWarningDialog(const std::string& msg) {
+	const std::string cmd = getDialogCommand(msg, "warn");
+	if (cmd.empty()) return;
 
 	int response = std::system(cmd.c_str());
-	userAuthorizedDangerousValue = response != 0;
+	userAuthorizedDangerousValue = (response == 0);
 }
 
 void warnAboutMaxShock(int maxShockValue) {
-	std::stringstream ss;
-	ss << "Your max shock value is set at " << maxShockValue << "\n" << "This is EXTREMELY DANGEROUS!!\n" << "If you didn't intend for this, change this value immediately\n" << "If this is intentional, make sure someone is closeby to help if something goes wrong, and that you have a first aid kit closeby\n" << "Do you accept the health risks that come with this value, and wish to continue?";
-	showWarningDialog(ss.str());
+	showWarningDialog(getWarningMessage(maxShockValue));
 	userWarnedAboutMaxShock = true;
+}
+
+void warnAboutEmptyValues() {
+	if (!username.empty() && !apiKey.empty()) return;
+	std::string msg;
+	if (username.empty()) {
+		msg = getCredentialsWarningMessage("Username");
+	} else if (apiKey.empty()) {
+		msg = getCredentialsWarningMessage("API Key");
+	}
+	if (msg.empty()) return;
+	std::string cmd = getDialogCommand(msg, "err");
+	std::system(cmd.c_str());
 }
 #endif
 
@@ -247,8 +290,7 @@ net::awaitable<boost::json::value> sendGetRequest(std::string path, std::string 
 
 	auto results = co_await resolver.async_resolve(
 		path,
-		"5000",
-		//"80",
+		"80",
 		net::use_awaitable
 	);
 
@@ -342,6 +384,7 @@ net::awaitable<void> startWebsocket() {
 	std::string target = "/v2?username=" + username + "&apiKey=" + apiKey;
 	auto results = co_await resolver.async_resolve(
 		wsHost,
+		//"5000",
 		"80",
 		net::use_awaitable
 	);
@@ -411,6 +454,7 @@ int run(char* filePath) {
 	std::jthread checkThread(checkMaxShockOk, pathToFile);
 	checkThread.detach();
 	getUsernameAndApiKey(pathToFile);
+	warnAboutEmptyValues();
 	logDebug("Username " + username);
 	logDebug("API key " + apiKey);
 	std::jthread ioThread(startLibrary);
